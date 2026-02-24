@@ -1,0 +1,23 @@
+# Secrets & Config
+.env
+telegram-dashboard/data/settings.json
+
+# User Data & History
+subscribers.json
+telegram-dashboard/data/subscribers.json
+telegram-dashboard/data/history.json
+
+# Logs & Uploads
+*.log
+telegram-dashboard/server/uploads/
+telegram-dashboard/server/server.log
+
+# Build & Dependencies
+node_modules/
+telegram-dashboard/client/dist/
+.pids
+.DS_Store
+
+# Frontend specifics
+telegram-dashboard/client/node_modules/
+telegram-dashboard/server/node_modules/

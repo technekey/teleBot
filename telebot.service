@@ -1,0 +1,17 @@
+[Unit]
+Description=TeleBot Dashboard Service
+After=network.target
+
+[Service]
+Type=forking
+User=ps
+WorkingDirectory=/var/projects/telegram
+ExecStart=/bin/bash /var/projects/telegram/start.sh --start-server
+ExecStop=/bin/bash /var/projects/telegram/start.sh --stop-server
+PIDFile=/var/projects/telegram/telegram-dashboard/.pids
+Restart=always
+RestartSec=10
+Environment=PORT=5001
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,22 @@
+{
+  "keyboard": [
+    [
+      {
+        "label": "Subscribe",
+        "command": "subscribe"
+      }
+    ],
+    [
+      {
+        "label": "Unsubscribe",
+        "command": "unsubscribe"
+      }
+    ],
+    [
+      {
+        "label": "Help",
+        "command": "/help"
+      }
+    ]
+  ]
+}

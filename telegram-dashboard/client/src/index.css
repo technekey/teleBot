@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+@theme {
+  --color-telegram-primary: #24A1DE;
+  --color-telegram-dark: #1d8bbd;
+  --color-telegram-bg: #10172a;
+  --color-telegram-surface: #1e293b;
+}
