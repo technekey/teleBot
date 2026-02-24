@@ -46,3 +46,6 @@ export const deleteAutomation = (id) => api.delete(`/automations/${id}`);
 export const getKeyboard = () => api.get('/keyboard');
 export const saveKeyboard = (data) => api.post('/keyboard', data);
 export const getHistory = () => api.get('/history');
+export const setup2FA = () => api.post('/2fa/setup');
+export const verify2FA = (data) => api.post('/2fa/verify', data);
+export const disable2FA = () => api.post('/2fa/disable');

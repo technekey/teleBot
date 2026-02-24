@@ -7,6 +7,8 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { exec, execFile } = require('child_process');
 const multer = require('multer');
+const speakeasy = require('speakeasy');
+const qrcode = require('qrcode');
 
 try {
     require('dotenv').config({ path: path.join(__dirname, '../../.env') });
@@ -145,6 +147,7 @@ const logEvent = (type, user, details) => {
 // --- Bot Manager ---
 let bot = null;
 const pendingConfirmations = new Map();
+const pending2FA = new Map();
 const userRateLimits = new Map();
 const catchAllRateLimits = new Map();
 const userActivity = new Map(); // For configurable rate limits
@@ -262,6 +265,36 @@ const startBot = async () => {
                 activity.minute.count++;
                 activity.hour.count++;
                 activity.day.count++;
+
+                // 0. Check for pending 2FA code
+                const p2fa = pending2FA.get(chatId);
+                if (p2fa && msg.text.match(/^\d{6}$/)) {
+                    const settings = getSettings();
+                    const verified = speakeasy.totp.verify({
+                        secret: settings.twoFactorSecret,
+                        encoding: 'base32',
+                        token: msg.text,
+                        window: 1 // Allow 30s before/after
+                    });
+
+                    if (verified) {
+                        bot.sendMessage(chatId, "✅ 2FA Verified.");
+                        const { automation, args, user } = p2fa;
+                        if (automation.type === 'response') {
+                            bot.sendMessage(chatId, automation.response || "No response configured.");
+                            logEvent('automation', user, `Triggered response (2FA): ${automation.command}`);
+                        } else {
+                            executeScript(automation, args, chatId, user);
+                        }
+                        pending2FA.delete(chatId);
+                    } else {
+                        bot.sendMessage(chatId, "❌ Invalid 2FA code. Please try again or type another command to cancel.");
+                    }
+                    return;
+                } else if (p2fa) {
+                    // If they send anything else, cancel 2FA
+                    pending2FA.delete(chatId);
+                }
 
                 // 1. Keyboard Label Mapping
                 const kbData = getKeyboard();
@@ -433,6 +466,12 @@ const startBot = async () => {
                                 bot.sendMessage(chatId, s.catchAllMessage || "Please type /help for valid options.");
                             }
                         }
+                        return;
+                    }
+
+                    if (automation.requires2FA && s.twoFactorEnabled) {
+                        pending2FA.set(chatId, { automation, args, user });
+                        bot.sendMessage(chatId, "🔐 **2FA Required**\nPlease enter the 6-digit code from your authenticator app.", { parse_mode: 'Markdown' });
                         return;
                     }
 
@@ -788,6 +827,7 @@ app.get('/api/settings', authenticate, (req, res) => {
         botToken: s.botToken, 
         greeting: s.greeting,
         secretCode: s.secretCode,
+        twoFactorEnabled: s.twoFactorEnabled || false,
         restrictAutomationsToAdmins: s.restrictAutomationsToAdmins || false,
         enableCatchAll: s.enableCatchAll || false,
         catchAllMessage: s.catchAllMessage || "Please type /help for valid options.",
@@ -797,6 +837,33 @@ app.get('/api/settings', authenticate, (req, res) => {
             invalidCommands: { cooldownSeconds: 5 }
         }
     });
+});
+
+app.post('/api/2fa/setup', authenticate, async (req, res) => {
+    const secret = speakeasy.generateSecret({ name: `TeleBot (${req.hostname})` });
+    const qrCodeUrl = await qrcode.toDataURL(secret.otpauth_url);
+    res.json({ secret: secret.base32, qrCode: qrCodeUrl });
+});
+
+app.post('/api/2fa/verify', authenticate, (req, res) => {
+    const { token, secret } = req.body;
+    const verified = speakeasy.totp.verify({
+        secret: secret,
+        encoding: 'base32',
+        token: token
+    });
+
+    if (verified) {
+        saveSettings({ twoFactorSecret: secret, twoFactorEnabled: true });
+        res.json({ success: true });
+    } else {
+        res.status(400).json({ error: "Invalid code" });
+    }
+});
+
+app.post('/api/2fa/disable', authenticate, (req, res) => {
+    saveSettings({ twoFactorEnabled: false, twoFactorSecret: null });
+    res.json({ success: true });
 });
 
 app.post('/api/settings', authenticate, async (req, res) => {
@@ -824,7 +891,7 @@ app.post('/api/settings', authenticate, async (req, res) => {
 app.get('/api/automations', authenticate, (req, res) => res.json(getAutomations()));
 
 app.post('/api/automations', authenticate, (req, res) => {
-    const { command, script, type, response, requiresConfirmation } = req.body;
+    const { command, script, type, response, requiresConfirmation, requires2FA } = req.body;
     let autos = getAutomations();
     autos.push({ 
         id: Date.now(), 
@@ -833,7 +900,8 @@ app.post('/api/automations', authenticate, (req, res) => {
         script,
         response,
         enabled: true,
-        requiresConfirmation: !!requiresConfirmation
+        requiresConfirmation: !!requiresConfirmation,
+        requires2FA: !!requires2FA
     });
     saveAutomations(autos);
     res.json({ success: true });
@@ -846,6 +914,7 @@ app.put('/api/automations/:id', authenticate, (req, res) => {
     if (auto) {
         if (req.body.enabled !== undefined) auto.enabled = req.body.enabled;
         if (req.body.requiresConfirmation !== undefined) auto.requiresConfirmation = req.body.requiresConfirmation;
+        if (req.body.requires2FA !== undefined) auto.requires2FA = req.body.requires2FA;
         saveAutomations(autos);
         res.json({ success: true });
     } else {

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Terminal, Plus, Trash2, Power, Play, ShieldAlert, MessageSquare } from 'lucide-react';
+import { Terminal, Plus, Trash2, Power, Play, ShieldAlert, MessageSquare, Lock } from 'lucide-react';
 import { api } from '../lib/api';
 
 const Automation = () => {
@@ -9,14 +9,24 @@ const Automation = () => {
     type: 'script', // 'script' or 'response'
     script: '', 
     response: '',
-    requiresConfirmation: false 
+    requiresConfirmation: false,
+    requires2FA: false 
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [settings, setSettings] = useState({});
 
   useEffect(() => {
     loadAutomations();
+    loadSettings();
   }, []);
+
+  const loadSettings = async () => {
+    try {
+      const { data } = await api.get('/settings');
+      setSettings(data);
+    } catch (e) {}
+  };
 
   const loadAutomations = async () => {
     try {
@@ -50,7 +60,8 @@ const Automation = () => {
         type: 'script', 
         script: '', 
         response: '', 
-        requiresConfirmation: false 
+        requiresConfirmation: false,
+        requires2FA: false 
       });
       loadAutomations();
     } catch (err) {
@@ -161,17 +172,33 @@ const Automation = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 pt-2">
-            <input
-              type="checkbox"
-              id="reqConfirm"
-              checked={formData.requiresConfirmation}
-              onChange={(e) => setFormData({ ...formData, requiresConfirmation: e.target.checked })}
-              className="w-4 h-4 rounded border-slate-700 bg-slate-900 text-telegram-primary focus:ring-telegram-primary"
-            />
-            <label htmlFor="reqConfirm" className="text-sm text-slate-300 select-none cursor-pointer">
-              Require Confirmation (Yes/No prompt)
-            </label>
+          <div className="flex flex-wrap items-center gap-6 pt-2">
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="reqConfirm"
+                checked={formData.requiresConfirmation}
+                onChange={(e) => setFormData({ ...formData, requiresConfirmation: e.target.checked })}
+                className="w-4 h-4 rounded border-slate-700 bg-slate-900 text-telegram-primary focus:ring-telegram-primary"
+              />
+              <label htmlFor="reqConfirm" className="text-sm text-slate-300 select-none cursor-pointer">
+                Require Confirmation
+              </label>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="req2FA"
+                checked={formData.requires2FA}
+                onChange={(e) => setFormData({ ...formData, requires2FA: e.target.checked })}
+                disabled={!settings.twoFactorEnabled}
+                className="w-4 h-4 rounded border-slate-700 bg-slate-900 text-telegram-primary focus:ring-telegram-primary disabled:opacity-30"
+              />
+              <label htmlFor="req2FA" className={`text-sm select-none cursor-pointer ${settings.twoFactorEnabled ? 'text-slate-300' : 'text-slate-600'}`}>
+                Require 2FA (TOTP) {!settings.twoFactorEnabled && <span className="text-[10px] italic">(Enable in Settings)</span>}
+              </label>
+            </div>
           </div>
           
           {error && <p className="text-rose-400 text-sm">{error}</p>}
@@ -229,11 +256,21 @@ const Automation = () => {
                       {auto.type === 'response' ? auto.response : auto.script}
                     </td>
                     <td className="px-6 py-4">
-                      {auto.requiresConfirmation && (
-                        <span className="flex items-center gap-1 text-xs text-amber-400 bg-amber-400/10 px-2 py-1 rounded-full w-fit">
-                          <ShieldAlert className="w-3 h-3" /> Confirm
-                        </span>
-                      )}
+                      <div className="flex flex-col gap-1">
+                        {auto.requiresConfirmation && (
+                          <span className="flex items-center gap-1 text-[10px] text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full w-fit">
+                            <ShieldAlert className="w-3 h-3" /> Confirm
+                          </span>
+                        )}
+                        {auto.requires2FA && (
+                          <span className="flex items-center gap-1 text-[10px] text-cyan-400 bg-cyan-400/10 px-2 py-0.5 rounded-full w-fit">
+                            <Lock className="w-3 h-3" /> 2FA
+                          </span>
+                        )}
+                        {!auto.requiresConfirmation && !auto.requires2FA && (
+                          <span className="text-slate-600 italic text-[10px]">None</span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-6 py-4">
                       <button

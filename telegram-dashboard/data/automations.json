@@ -51,6 +51,26 @@
       "response": "",
       "enabled": true,
       "requiresConfirmation": true
+    },
+    {
+      "id": 1771968620630,
+      "command": "/rebootserver",
+      "type": "script",
+      "script": "/usr/bin/sudo /usr/sbin/reboot",
+      "response": "",
+      "enabled": true,
+      "requiresConfirmation": true,
+      "requires2FA": true
+    },
+    {
+      "id": 1771968650335,
+      "command": "/halt",
+      "type": "script",
+      "script": "/usr/bin/sudo /usr/sbin/shutdown",
+      "response": "",
+      "enabled": true,
+      "requiresConfirmation": true,
+      "requires2FA": true
     }
   ]
 }
