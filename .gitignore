@@ -6,6 +6,7 @@ telegram-dashboard/data/settings.json
 subscribers.json
 telegram-dashboard/data/subscribers.json
 telegram-dashboard/data/history.json
+telegram-dashboard/data/automations.json
 
 # Logs & Uploads
 *.log
